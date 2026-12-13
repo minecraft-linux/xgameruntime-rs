@@ -1083,7 +1083,9 @@ impl IXUser_Impl for XUser_Impl {
             unsafe {
                 xasync::run_dyn(async_, {
                     async move {
-                        let token = get_xsts_token(handle, user, url).await;
+                        let Ok(token) = get_xsts_token(handle, user, url).await else {
+                            return Err(E_FAIL);
+                        };
 
                         let req_size = size_of::<XUserGetTokenAndSignatureData>() + token.len() + 1;
                         Ok::<_, HRESULT>((
@@ -1181,7 +1183,9 @@ impl IXUser_Impl for XUser_Impl {
             unsafe {
                 xasync::run_dyn(async_, {
                     async move {
-                        let token = get_xsts_token(handle, user, url).await;
+                        let Ok(token) = get_xsts_token(handle, user, url).await else {
+                            return Err(E_FAIL);
+                        };
 
                         let token_count = token.encode_utf16().count();
                         let token_start = size_of::<XUserGetTokenAndSignatureUtf16Data>();
@@ -1591,7 +1595,7 @@ async fn get_xsts_token(
     handle: tokio::runtime::Handle,
     user: Arc<tokio::sync::Mutex<XuserHandleObjectAuth>>,
     url: String,
-) -> String {
+) -> Result<String, ()> {
     let token = handle
         .spawn(async move {
             let mut user = user.lock().await;
@@ -1619,7 +1623,7 @@ async fn get_xsts_token(
                     }
                 },
             };
-            let token = user
+            let Ok(token) = user
                 .authenticator
                 .get_xsts_token(
                     Some(&device_token),
@@ -1628,13 +1632,15 @@ async fn get_xsts_token(
                     &relying_party,
                 )
                 .await
-                .unwrap();
+            else {
+                return "".to_owned();
+            };
             println!("token: {}", token.authorization_header_value());
             token.authorization_header_value()
         })
         .await
-        .unwrap();
-    token
+        .map_err(|_| ())?;
+    Ok(token)
 }
 
 #[cfg(feature = "xuser")]
