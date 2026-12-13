@@ -1631,9 +1631,10 @@ async fn get_xsts_token(
                     Some(&user_token),
                     &relying_party,
                 )
-                .await else {
-                    return "".to_owned()
-                };
+                .await
+            else {
+                return "".to_owned();
+            };
             println!("token: {}", token.authorization_header_value());
             token.authorization_header_value()
         })
